@@ -1,57 +1,39 @@
 
-name: MAGATHIPAN Signed Release Build
+plugins {
+    id 'com.android.application'
+}
 
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
+def releaseKeystoreFile = System.getenv('ANDROID_KEYSTORE_FILE')
+def releaseKeystorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('ANDROID_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+android {
+    namespace 'in.net.magathipan.app'
+    compileSdk 35
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+    defaultConfig {
+        applicationId 'in.net.magathipan.app'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+    signingConfigs {
+        release {
+            storeFile file(releaseKeystoreFile)
+            storeType 'PKCS12'
+            storePassword releaseKeystorePassword
+            keyAlias releaseKeyAlias
+            keyPassword releaseKeyPassword
+        }
+    }
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Decode Signing Key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/magathipan-release.p12"
-          chmod 600 "$RUNNER_TEMP/magathipan-release.p12"
-
-      - name: Build Signed APK and AAB
-        working-directory: MAGATHIPAN_Android
-        env:
-          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/magathipan-release.p12
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease
-
-      - name: Upload Release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: MAGATHIPAN-Signed-APK
-          path: MAGATHIPAN_Android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-
-      - name: Upload PhonePe AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: MAGATHIPAN-PhonePe-AAB
-          path: MAGATHIPAN_Android/app/build/outputs/bundle/release/*.aab
-          if-no-files-found: error
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}
