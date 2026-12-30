@@ -1,37 +1,51 @@
-name: MAGATHIPAN Android APK Build
 
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
+plugins {
+    id 'com.android.application'
+}
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+def releaseKeystoreFile = System.getenv('ANDROID_KEYSTORE_FILE')
+def releaseKeystorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('ANDROID_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+android {
+    namespace 'in.net.magathipan.app'
+    compileSdk 35
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+    defaultConfig {
+        applicationId 'in.net.magathipan.app'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+    signingConfigs {
+        release {
+            if (releaseKeystoreFile &&
+                releaseKeystorePassword &&
+                releaseKeyAlias &&
+                releaseKeyPassword) {
 
-      - name: Build APK
-        working-directory: MAGATHIPAN_Android
-        run: gradle assembleDebug
+                storeFile file(releaseKeystoreFile)
+                storeType 'PKCS12'
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: MAGATHIPAN-APK
-          path: MAGATHIPAN_Android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+    buildTypes {
+        release {
+            if (releaseKeystoreFile &&
+                releaseKeystorePassword &&
+                releaseKeyAlias &&
+                releaseKeyPassword) {
+                signingConfig signingConfigs.release
+            }
+
+            minifyEnabled false
+        }
+    }
+}
